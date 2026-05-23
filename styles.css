@@ -1,0 +1,159 @@
+/* Estilos globais do ERP Vida Verde — paleta verde, abas do navbar e componentes do painel gerente/cliente. */
+
+:root {
+    --primary-green: #2e7d32;
+    --dark-green: #1b5e20;
+    --light-green: #c8e6c9;
+    --accent-orange: #ff9800;
+    --soft-gray: #f8f9fa;
+}
+
+body {
+    background-color: var(--soft-gray);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: #444;
+}
+
+.navbar {
+    background-color: var(--primary-green) !important;
+    border-bottom: 4px solid var(--dark-green);
+}
+
+/* Abas do painel (cliente e gerente) — Bootstrap nav-link */
+.navbar .nav-tabs .nav-link {
+    background-color: transparent !important;
+    border: none !important;
+    border-radius: 4px 4px 0 0 !important;
+    padding: 0.6rem 1.2rem !important;
+    font-weight: 600 !important;
+    font-size: 0.95rem !important;
+    color: #ffffff !important;
+    opacity: 0.9 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    transition: all 0.15s ease;
+    cursor: pointer;
+}
+
+.navbar .nav-tabs .nav-link:hover {
+    background-color: rgba(255, 255, 255, 0.15) !important;
+    color: #ffffff !important;
+    opacity: 1 !important;
+}
+
+/* Aba ativa: fundo branco e texto legível (corrige branco sobre branco) */
+.navbar .nav-tabs .nav-link.active {
+    background-color: #ffffff !important;
+    color: var(--dark-green) !important;
+    opacity: 1 !important;
+    font-weight: 700 !important;
+}
+
+.card {
+    border: none;
+}
+
+.form-control, .form-select {
+    background-color: #cbd5e1 !important;
+    border: 1px solid #94a3b8 !important;
+    color: #0f172a !important;
+    font-weight: 500;
+}
+
+.form-control:focus, .form-select:focus {
+    box-shadow: none;
+    background-color: #ffffff !important;
+    border-color: var(--primary-green) !important;
+}
+
+.table thead th {
+    border: none;
+    font-weight: 600;
+}
+
+.table tbody td {
+    padding: 1rem 0.5rem;
+}
+
+.btn-success {
+    background-color: var(--primary-green);
+    border: none;
+}
+
+.btn-success:hover {
+    background-color: var(--dark-green);
+}
+
+.btn-warning {
+    background-color: #ffca28;
+    border-color: #ffca28;
+    color: #000;
+}
+
+#tela-login .card {
+    border-top: 5px solid var(--primary-green) !important;
+}
+
+.animate-up {
+    animation: fadeInUp 0.4s ease-out;
+}
+
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Abas internas — gestão de usuários (clientes x gerentes) */
+.usuarios-card .card-header {
+    border-bottom: 1px solid #e9ecef;
+}
+
+.usuarios-tabs {
+    border-bottom: 2px solid #e9ecef;
+    gap: 0.25rem;
+}
+
+.usuarios-tabs .nav-link {
+    color: #5f6368 !important;
+    font-weight: 600;
+    border: none !important;
+    border-radius: 8px 8px 0 0 !important;
+    padding: 0.55rem 1.25rem !important;
+    background: transparent !important;
+    opacity: 1 !important;
+}
+
+.usuarios-tabs .nav-link:hover {
+    color: var(--primary-green) !important;
+    background: rgba(46, 125, 50, 0.08) !important;
+}
+
+.usuarios-tabs .nav-link.active {
+    color: var(--dark-green) !important;
+    background: #ffffff !important;
+    border-bottom: 3px solid var(--primary-green) !important;
+    margin-bottom: -2px;
+}
+
+.usuarios-tabs .badge {
+    background-color: var(--light-green) !important;
+    color: var(--dark-green) !important;
+    font-size: 0.7rem;
+}
+
+.usuarios-tabs .nav-link.active .badge {
+    background-color: var(--primary-green) !important;
+    color: #fff !important;
+}
+
+.usuarios-painel--clientes {
+    border-top: 3px solid #dc3545;
+}
+
+.usuarios-painel--internos {
+    border-top: 3px solid var(--accent-orange);
+}
+
+.usuarios-painel .table thead th {
+    background-color: #fafbfc;
+}

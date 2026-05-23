@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<!-- Vida Verde ERP: interface única com login, painel do cliente (vitrine/carrinho) e painel do gerente (dashboard, cadastros). -->
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vida Verde ERP - Sistema de Gestão Integrada</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+    <!-- Tela de autenticação: login e cadastro local (senhas ficam no navegador; dados de negócio vêm da API). -->
+    <div id="tela-login" class="container d-flex align-items-center justify-content-center min-vh-100">
+        <div class="card shadow border-0 p-4 rounded-3" style="max-width: 450px; width: 100%;">
+            <div class="text-center mb-4">
+                <h2 class="fw-bold text-success">VIDA <span class="text-warning">VERDE</span></h2>
+                <p class="text-muted small">Autenticação Segura de Usuários</p>
+            </div>
+            
+            <div id="bloco-login">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Usuário (Login)</label>
+                    <input type="text" id="login-username" class="form-control" placeholder="Seu usuário">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Senha</label>
+                    <input type="password" id="login-password" class="form-control" placeholder="Sua senha">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Perfil de Acesso</label>
+                    <select id="login-perfil" class="form-select">
+                        <option value="cliente">Cliente (Painel de Compras)</option>
+                        <option value="gerente">Gerente (Painel Administrativo)</option>
+                    </select>
+                </div>
+                <button onclick="efetuarLogin()" class="btn btn-success btn-lg w-100 shadow-sm fw-bold mb-3">ENTRAR NO SISTEMA</button>
+                <div class="text-center">
+                    <a href="#" onclick="alternarFormularios(true)" class="text-success small fw-semibold">Não tem conta? Cadastre-se aqui</a>
+                </div>
+            </div>
+
+            <div id="bloco-cadastro" class="d-none">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Nome Completo</label>
+                    <input type="text" id="cad-nome" class="form-control" placeholder="Ex: João Silva">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Escolha um Usuário</label>
+                    <input type="text" id="cad-username" class="form-control" placeholder="Ex: joao.silva">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Defina uma Senha</label>
+                    <input type="password" id="cad-password" class="form-control" placeholder="Mínimo 4 caracteres">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Tipo de Conta</label>
+                    <select id="cad-perfil" class="form-select" onchange="verificarExigenciaToken()">
+                        <option value="cliente">Cliente</option>
+                        <option value="gerente">Gerente (Requer Chave ADM)</option>
+                    </select>
+                </div>
+                <div id="campo-token-adm" class="mb-3 d-none">
+                    <label class="form-label fw-semibold text-danger">Chave de Segurança Administrativa</label>
+                    <input type="password" id="cad-token" class="form-control border-danger" placeholder="Token de autorização interna">
+                </div>
+                <button onclick="registrarUsuario()" class="btn btn-primary btn-lg w-100 shadow-sm fw-bold mb-3">CONCLUIR CADASTRO</button>
+                <!-- Cadastro persiste em clientes.json via API -->
+                <div class="text-center">
+                    <a href="#" onclick="alternarFormularios(false)" class="text-muted small">Voltar para o Login</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Painel do cliente: vitrine de produtos, carrinho e finalização via POST /api/compras/finalizar -->
+    <div id="tela-cliente" class="d-none">
+        <nav class="navbar navbar-expand navbar-dark bg-success shadow-sm py-2">
+            <div class="container">
+                <span class="navbar-brand fw-bold fs-4 me-4">VIDA <span class="text-warning">VERDE</span></span>
+                <div id="abas-cliente-container" class="nav nav-tabs border-0 flex-grow-1">
+                    <button type="button" class="nav-link border-0 active" id="tab-comprar-btn" onclick="mudarAbaCliente('aba-comprar', this)">Comprar</button>
+                    <button type="button" class="nav-link border-0" id="tab-blog-btn" onclick="mudarAbaCliente('aba-blog', this)">Nossa História & Blog</button>
+                </div>
+                <div class="d-flex align-items-center">
+                    <span id="nome-usuario-cliente" class="text-light small me-3 opacity-75"></span>
+                    <button onclick="logout()" class="btn btn-outline-light btn-sm fw-bold">SAIR</button>
+                </div>
+            </div>
+        </nav>
+        
+        <div class="container py-4">
+            <div id="aba-comprar" class="aba-cliente-conteudo row">
+                <div class="col-lg-7">
+                    <div class="card shadow-sm border-0 rounded-3 mb-4">
+                        <div class="card-header bg-white py-3 border-0">
+                            <h5 class="mb-0 fw-bold text-success">PRODUTOS DISPONÍVEIS PARA COMPRA</h5>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="table-responsive">
+                                <table class="table table-borderless align-middle">
+                                    <thead class="text-muted small text-uppercase">
+                                        <tr class="border-bottom">
+                                            <th>Cód</th>
+                                            <th>Item</th>
+                                            <th>Unidade</th>
+                                            <th>Preço</th>
+                                            <th style="width: 110px;">Qtd</th>
+                                            <th class="text-end">Ação</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="vitrine-produtos"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="card shadow-sm border-0 rounded-3 text-white bg-dark mb-4">
+                        <div class="card-body p-4">
+                            <h5 class="fw-bold text-warning mb-4">CARRINHO DE COMPRAS</h5>
+                            <div class="table-responsive">
+                                <table class="table table-dark table-borderless align-middle small">
+                                    <thead>
+                                        <tr class="border-bottom border-secondary text-secondary">
+                                            <th>Produto</th>
+                                            <th>Qtd</th>
+                                            <th>Subtotal</th>
+                                            <th class="text-end">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="carrinho-itens"></tbody>
+                                </table>
+                            </div>
+                            <hr class="border-secondary my-4">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="h6 mb-0 text-secondary">TOTAL DA COMPRA</span>
+                                <h3 id="carrinho-total" class="fw-bold text-warning mb-0">R$ 0,00</h3>
+                            </div>
+                            <button onclick="finalizarCompraCliente()" class="btn btn-warning w-100 btn-lg fw-bold mt-4 shadow-sm">FINALIZAR COMPRA</button>
+                        </div>
+                    </div>
+                    <div class="card shadow-sm border-0 p-3 bg-light rounded-3">
+                        <h6 class="fw-bold text-success mb-2">Cupons & Logística</h6>
+                        <div class="small text-muted mb-1">🚚 Frete grátis para compras acima de R$ 150,00!</div>
+                        <div class="small text-muted">🏷️ Use o cupom <strong class="text-dark">ORGANICO10</strong> na sua próxima visita física.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="aba-blog" class="aba-cliente-conteudo d-none">
+                <div class="card shadow-sm border-0 p-4 rounded-3 bg-white mb-4">
+                    <h3 class="fw-bold text-success mb-3">Nossa Jornada de Sustentabilidade</h3>
+                    <p class="text-muted">Fundado com o propósito de aproximar o produtor local do consumidor urbano, o Hortifruti Vida Verde trabalha exclusivamente com sistemas de cultivo consciente. Nosso compromisso é entregar alimentos com o menor impacto logístico possível, garantindo frescor e responsabilidade social em cada caixa, maço ou quilo distribuído.</p>
+                    <hr class="my-4">
+                    <h5 class="fw-bold mb-3">Dicas do Especialista: Conservação de Folhagens</h5>
+                    <p class="text-muted small">Para manter suas verduras frescas por mais tempo, lave-as em água corrente, seque-as completamente com uma centrífuga manual e guarde-as na geladeira em um pote hermético forrado com papel-toalha. Isso reduz a umidade livre, evitando a proliferação de microrganismos.</p>
+                </div>
+            </div>
+
+            <div id="modal-ordem" class="d-none position-fixed top-50 start-50 translate-middle bg-white shadow-lg p-4 rounded-3 border border-success border-2 animate-up" style="max-width: 500px; width: 90%; z-index: 1050;">
+                <h4 class="fw-bold text-success mb-2">Ordem de Compra Emitida!</h4>
+                <p class="text-muted small">Apresente os dados abaixo ao operador logístico no momento da retirada.</p>
+                <div class="bg-light p-3 rounded mb-3 border">
+                    <div class="small mb-1"><strong>Número do Pedido:</strong> <span id="modal-num-ordem" class="text-primary fw-bold"></span></div>
+                    <div class="small mb-1"><strong>Data/Hora Emissão:</strong> <span id="modal-data-ordem"></span></div>
+                    <div class="small"><strong>Valor Total:</strong> <span id="modal-total-ordem" class="text-success fw-bold"></span></div>
+                </div>
+                <button onclick="fecharModalOrdem()" class="btn btn-success btn-sm w-100 fw-bold">CONCLUIR E FECHAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Painel do gerente: dashboard, clientes (API), produtos, ordens, fornecedores e cadastros -->
+    <div id="tela-gerente" class="d-none">
+        <nav class="navbar navbar-expand-lg navbar-dark bg-success sticky-top shadow-sm py-2">
+            <div class="container">
+                <span class="navbar-brand fw-bold fs-4 me-4">VIDA <span class="text-warning">VERDE</span></span>
+                <div id="abas-gerente-container" class="nav nav-tabs border-0 flex-grow-1" role="tablist">
+                    <button type="button" class="nav-link border-0 active" id="aba-dashboard-btn" onclick="mudarAbaGerente('aba-dashboard', this)">Dashboard</button>
+                    <button type="button" class="nav-link border-0" id="aba-clientes-btn" onclick="mudarAbaGerente('aba-clientes', this)">Clientes</button>
+                    <button type="button" class="nav-link border-0" id="aba-estoque-btn" onclick="mudarAbaGerente('aba-estoque', this)">Estoque & Compras</button>
+                    <button type="button" class="nav-link border-0" id="aba-faturamento-btn" onclick="mudarAbaGerente('aba-faturamento', this)">Faturamento</button>
+                    <button type="button" class="nav-link border-0" id="aba-ordens-btn" onclick="mudarAbaGerente('aba-ordens', this)">Ordens de Compra</button>
+                    <button type="button" class="nav-link border-0" id="aba-fornecedores-btn" onclick="mudarAbaGerente('aba-fornecedores', this)">Fornecedores</button>
+                </div>
+                <div class="d-flex align-items-center">
+                    <span id="nome-usuario-gerente" class="text-light small me-3 opacity-75"></span>
+                    <button onclick="logout()" class="btn btn-outline-light btn-sm fw-bold">SAIR</button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container py-4">
+            
+            <div id="aba-dashboard" class="aba-conteudo">
+                <section class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="card h-100 border-0 shadow-sm bg-primary text-white p-3">
+                            <h6 class="text-uppercase small fw-bold opacity-75">Caixa Líquido Mensal</h6>
+                            <h2 id="gerente-faturamento" class="fw-bold m-0">R$ 0,00</h2>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card h-100 border-0 shadow-sm bg-info text-white p-3">
+                            <h6 class="text-uppercase small fw-bold opacity-75">Média Faturamento / Cliente</h6>
+                            <h2 id="gerente-clientes" class="fw-bold m-0">R$ 0,00</h2>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card h-100 border-0 shadow-sm bg-warning text-dark p-3">
+                            <h6 class="text-uppercase small fw-bold opacity-75">Parceiros Fornecedores</h6>
+                            <h2 id="gerente-qtd-fornecedores" class="fw-bold m-0">0</h2>
+                        </div>
+                    </div>
+                </section>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="card shadow-sm border-0 p-4 bg-white h-100">
+                            <h5 class="fw-bold text-success mb-2">Desempenho Comercial Operacional</h5>
+                            <p class="text-muted small">Acompanhamento em tempo real das metas corporativas estabelecidas para o trimestre corrente de 2026.</p>
+                            <div class="mt-3">
+                                <div class="d-flex justify-content-between small mb-1 fw-semibold"><span>Meta Mensal de Faturamento</span><span>82% Alcançado</span></div>
+                                <div class="progress" style="height: 12px;"><div class="progress-bar bg-success" style="width: 82%"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card shadow-sm border-0 p-4 bg-white h-100">
+                            <h5 class="fw-bold text-danger mb-2">Alertas e Anomalias de TI</h5>
+                            <div class="alert alert-danger border-0 p-2 small mb-1">⚠️ Ruptura de Estoque iminente para itens perecíveis com menos de 10 unidades.</div>
+                            <div class="alert alert-warning border-0 p-2 small mb-0">⚠️ Sincronização pendente com arquivos físicos de auditoria.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="aba-clientes" class="aba-conteudo d-none">
+                <div class="card shadow-sm border-0 rounded-3 usuarios-card">
+                    <div class="card-header bg-white py-3 border-bottom-0">
+                        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-md-between gap-2 mb-3">
+                            <h5 class="mb-0 fw-bold text-success">Gestão de Usuários</h5>
+                            <span class="badge text-bg-light border text-muted">Acesso exclusivo do perfil gerente</span>
+                        </div>
+                        <ul class="nav nav-tabs usuarios-tabs" id="usuarios-subtabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button type="button" class="nav-link active" id="tab-clientes-cadastrados-btn"
+                                    role="tab" aria-controls="painel-clientes-cadastrados" aria-selected="true"
+                                    onclick="mudarAbaUsuarios('clientes', this)">
+                                    Clientes Cadastrados
+                                    <span class="badge rounded-pill ms-1" id="badge-qtd-clientes">0</span>
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button type="button" class="nav-link" id="tab-usuarios-internos-btn"
+                                    role="tab" aria-controls="painel-usuarios-internos" aria-selected="false"
+                                    onclick="mudarAbaUsuarios('internos', this)">
+                                    Usuários Internos
+                                    <span class="badge rounded-pill ms-1" id="badge-qtd-internos">0</span>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="tab-content">
+                        <div id="painel-clientes-cadastrados" class="tab-pane fade show active usuarios-painel usuarios-painel--clientes"
+                            role="tabpanel" aria-labelledby="tab-clientes-cadastrados-btn">
+                            <div class="px-4 pt-3 pb-2 border-bottom bg-light">
+                                <p class="text-muted small mb-0">
+                                    Somente usuários com perfil <strong>cliente</strong> — liberação e bloqueio de acesso ao painel de compras.
+                                </p>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover table-striped mb-0 align-middle">
+                                    <thead class="table-light text-muted small">
+                                        <tr>
+                                            <th class="ps-4">Nome</th>
+                                            <th>Usuário</th>
+                                            <th>E-mail</th>
+                                            <th>Telefone</th>
+                                            <th>Status de liberação</th>
+                                            <th class="pe-4 text-end">Ação</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="gerente-tabela-clientes"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="painel-usuarios-internos" class="tab-pane fade usuarios-painel usuarios-painel--internos d-none"
+                            role="tabpanel" aria-labelledby="tab-usuarios-internos-btn">
+                            <div class="px-4 pt-3 pb-2 border-bottom bg-light">
+                                <p class="text-muted small mb-0">
+                                    Colaboradores e gerentes com perfil <strong>gerente</strong> — acesso ao painel administrativo do ERP.
+                                </p>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover table-striped mb-0 align-middle">
+                                    <thead class="table-light text-muted small">
+                                        <tr>
+                                            <th class="ps-4">Nome</th>
+                                            <th>Usuário</th>
+                                            <th>E-mail</th>
+                                            <th>Telefone</th>
+                                            <th>Status</th>
+                                            <th class="pe-4 text-end">Nível de acesso</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="gerente-tabela-internos"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="aba-estoque" class="aba-conteudo d-none">
+                <div class="card shadow-sm border-0 rounded-3 mb-4">
+                    <div class="card-header bg-white py-3">
+                        <h5 class="mb-0 fw-bold text-success">Inserir Novo Insumo/Produto no Catálogo</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        <form id="form-produto" class="row g-3">
+                            <div class="col-md-5">
+                                <label class="form-label small fw-semibold">Nome do Item</label>
+                                <input type="text" id="prod-nome" class="form-control">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Unidade</label>
+                                <select id="prod-unidade" class="form-select">
+                                    <option value="KG">Quilo (KG)</option>
+                                    <option value="UN">Unidade (UN)</option>
+                                    <option value="Bandeja (6 un)">Bandeja (6 un)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-semibold">Preço Unitário</label>
+                                <input type="number" id="prod-preco" class="form-control" step="0.01">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-semibold">Qtd Inicial</label>
+                                <input type="number" id="prod-qtd" class="form-control">
+                            </div>
+                            <div class="col-12 text-end">
+                                <button type="button" onclick="gerenteCadastrarProduto()" class="btn btn-success fw-bold px-4">SALVAR NO ALMOXARIFADO</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                <div class="card shadow-sm border-0 rounded-3">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0 fw-bold text-success">Inventário Atual e Ajuste de Volumetria</h5>
+                        <div class="small text-muted fw-semibold">Valor Total em Patrimônio Estocado: <span id="patrimonio-estoque" class="text-dark">R$ 0,00</span></div>
+                    </div>
+                    <div class="card-body p-0">
+                        <table class="table table-hover mb-0 align-middle">
+                            <thead class="table-light text-muted small">
+                                <tr>
+                                    <th class="ps-4">Código</th>
+                                    <th>Descrição</th>
+                                    <th>Unidade</th>
+                                    <th>Preço Mínimo</th>
+                                    <th>Quantidade em Depósito</th>
+                                    <th class="pe-4 text-end">Ajustar Saldo</th>
+                                </tr>
+                            </thead>
+                            <tbody id="gerente-tabela-produtos"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="aba-faturamento" class="aba-conteudo d-none">
+                <div class="card shadow-sm border-0 rounded-3">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0 fw-bold text-primary">Livro de Caixa e Extrato de Vendas Realizadas</h5>
+                        <div class="small text-muted fw-semibold">Ticket Médio das Operações: <span id="ticket-medio-faturamento" class="text-dark">R$ 0,00</span></div>
+                    </div>
+                    <div class="card-body p-0">
+                        <table class="table table-hover mb-0 align-middle">
+                            <thead class="table-light text-muted small">
+                                <tr>
+                                    <th class="ps-4">Data/Hora</th>
+                                    <th>Comprador</th>
+                                    <th>Resumo dos Itens</th>
+                                    <th class="pe-4 text-end">Faturamento Bruto</th>
+                                </tr>
+                            </thead>
+                            <tbody id="gerente-tabela-faturamento"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="aba-ordens" class="aba-conteudo d-none">
+                <div class="card shadow-sm border-0 rounded-3 mb-4">
+                    <div class="card-header bg-white py-3">
+                        <h5 class="mb-0 fw-bold text-primary">Localizador Avançado de Ordens</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="row align-items-end g-3">
+                            <div class="col-md-9">
+                                <label class="form-label small fw-semibold">Pesquisar por Código da Ordem (Ex: 1001)</label>
+                                <input type="text" id="busca-ordem-input" class="form-control" placeholder="Digite os dígitos numéricos da ordem de compra...">
+                            </div>
+                            <div class="col-md-3">
+                                <button type="button" onclick="filtrarOrdensGerente()" class="btn btn-primary w-100 fw-bold">FILTRAR REGISTROS</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card shadow-sm border-0 rounded-3">
+                    <div class="card-body p-0">
+                        <table class="table table-hover mb-0 align-middle">
+                            <thead class="table-light text-muted small">
+                                <tr>
+                                    <th class="ps-4">Número Ordem</th>
+                                    <th>Data/Emissão</th>
+                                    <th>Cliente Comprador</th>
+                                    <th>Resumo de Carga</th>
+                                    <th class="pe-4 text-end">Valor Total</th>
+                                </tr>
+                            </thead>
+                            <tbody id="gerente-tabela-ordens"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="aba-fornecedores" class="aba-conteudo d-none">
+                <div class="card shadow-sm border-0 rounded-3 mb-4">
+                    <div class="card-header bg-white py-3">
+                        <h5 class="mb-0 fw-bold text-success">Homologar Novo Fornecedor Corporativo</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        <form id="form-fornecedor" class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Razão Social</label>
+                                <input type="text" id="forn-nome" class="form-control">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">CNPJ / CPF</label>
+                                <input type="text" id="forn-doc" class="form-control">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">Categoria de Insumo</label>
+                                <input type="text" id="forn-seg" class="form-control" placeholder="Ex: Raízes">
+                            </div>
+                            <div class="col-12 text-end">
+                                <button type="button" onclick="gerenteCadastrarFornecedor()" class="btn btn-success fw-bold px-4">HOMOLOGAR PARCEIRO</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                <div class="card shadow-sm border-0 rounded-3">
+                    <div class="card-header bg-white py-3">
+                        <h5 class="mb-0 fw-bold text-success">Fornecedores Homologados</h5>
+                    </div>
+                    <div class="card-body p-0">
+                        <table class="table table-hover mb-0 align-middle">
+                            <thead class="table-light text-muted small">
+                                <tr>
+                                    <th class="ps-4">Nome da Empresa</th>
+                                    <th>CNPJ/CPF</th>
+                                    <th class="pe-4 text-end">Categoria Cadastrada</th>
+                                </tr>
+                            </thead>
+                            <tbody id="gerente-tabela-fornecedores"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="js/script.js"></script>
+</body>
+</html>
